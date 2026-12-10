@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIS Matrix Generator · Gliwice X250</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<style>
+:root{
+  --ink:#17202b; --ink2:#4a5666; --ink3:#7b8696; --line:#dfe3e8; --line2:#eef1f4;
+  --bg:#f5f6f8; --card:#fff; --navy:#14213d; --accent:#0a7c5a; --accent-soft:#e3f4ec;
+  --green:#00d05e; --green2:#00ee6c; --green3:#66ff66; --grey:#d9d9d9; --warn:#b45309; --warn-soft:#fdf2e3;
+  --err:#b42318; --err-soft:#fdecea;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:22px 32px 20px}
+header .wrap{max-width:1360px;margin:0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px;font-weight:650;letter-spacing:.2px}
+header p{margin:4px 0 0;color:#b9c3d3;font-size:13px}
+header .tag{font:12px var(--mono);color:#b9c3d3;border:1px solid #33415e;padding:4px 8px;border-radius:4px}
+main{max-width:1360px;margin:0 auto;padding:24px 32px 64px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+@media(max-width:960px){.grid{grid-template-columns:1fr} main{padding:16px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px}
+.card h2{margin:0 0 4px;font-size:15px;font-weight:650}
+.card .sub{margin:0 0 16px;color:var(--ink2);font-size:13px}
+.step-n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;font-weight:700;margin-right:8px;vertical-align:1px}
+.drop{border:1.5px dashed #b8c0cc;border-radius:8px;padding:28px 20px;text-align:center;cursor:pointer;transition:.15s;background:#fafbfc}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop strong{display:block;font-size:15px;margin-bottom:4px}
+.drop span{color:var(--ink2);font-size:13px}
+.drop .file{margin-top:10px;font:12.5px var(--mono);color:var(--accent);word-break:break-all}
+.opts{margin-top:16px;display:grid;gap:10px}
+.opt{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink2)}
+.opt input{margin-top:3px}
+.opt b{color:var(--ink);font-weight:600}
+.dictline{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:#fafbfc}
+.linkbtn{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;padding:0}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:10px 16px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+.btn:disabled{background:#a9b3bf;cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+/* process */
+ol.proc{list-style:none;margin:0;padding:0;counter-reset:s}
+ol.proc li{position:relative;padding:0 0 14px 30px;font-size:13px;color:var(--ink3)}
+ol.proc li:before{content:"";position:absolute;left:6px;top:4px;width:10px;height:10px;border-radius:50%;border:2px solid #c3cad3;background:#fff}
+ol.proc li:after{content:"";position:absolute;left:11px;top:18px;bottom:0;width:2px;background:var(--line2)}
+ol.proc li:last-child:after{display:none}
+ol.proc li.run{color:var(--ink)} ol.proc li.run:before{border-color:var(--accent);animation:pulse 1s infinite}
+ol.proc li.ok{color:var(--ink)} ol.proc li.ok:before{background:var(--accent);border-color:var(--accent)}
+ol.proc li.warn{color:var(--ink)} ol.proc li.warn:before{background:var(--warn);border-color:var(--warn)}
+ol.proc li.err{color:var(--err)} ol.proc li.err:before{background:var(--err);border-color:var(--err)}
+ol.proc .t{font-weight:600}
+ol.proc .d{color:var(--ink2);margin-top:2px}
+ol.proc .d code{font:12px var(--mono);background:var(--line2);padding:1px 4px;border-radius:3px}
+ol.proc .ms{float:right;font:11.5px var(--mono);color:var(--ink3)}
+@keyframes pulse{50%{box-shadow:0 0 0 4px var(--accent-soft)}}
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:20px 0}
+@media(max-width:960px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.kpi .l{font-size:12px;color:var(--ink2)}
+.kpi .v{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi .s{font-size:11.5px;color:var(--ink3)}
+.hidden{display:none!important}
+.resultsHead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.resultsHead h2{margin:0;font-size:17px}
+.resultsHead p{margin:2px 0 0;color:var(--ink2);font-size:13px}
+/* matrix */
+.mwrap{overflow-x:auto}
+table.mx{border-collapse:collapse;width:100%;min-width:1180px;font-size:11.5px}
+table.mx th,table.mx td{border:1px solid #9aa3ad;padding:4px 5px;text-align:center;vertical-align:middle}
+table.mx thead th{background:#fff;font-weight:600}
+table.mx .title{font-size:15px;font-weight:700;border:0;padding:4px 0 10px}
+table.mx td.ex{text-align:left;font-size:11px;color:var(--ink2);min-width:210px}
+table.mx td.n{font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;min-width:50px}
+table.mx thead th{font-size:11px}
+table.mx td.g1{background:var(--green)} table.mx td.g2{background:var(--green2)} table.mx td.g3{background:var(--green3)}
+table.mx td.gr{background:var(--grey)}
+table.mx td.click{cursor:pointer}
+table.mx td.click:hover{outline:2px solid var(--navy);outline-offset:-2px}
+table.mx td.sel{outline:2px solid var(--navy);outline-offset:-2px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:12px;height:12px;border:1px solid #9aa3ad;margin-right:6px;vertical-align:-2px}
+/* detail */
+.dtools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.dtools input,.dtools select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.dtools input{min-width:240px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+.tscroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+table.dt{border-collapse:collapse;width:100%;font-size:12.5px}
+table.dt th{position:sticky;top:0;background:#f0f2f5;text-align:left;font-weight:600;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.dt td{padding:6px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
+table.dt td.wrap{white-space:normal;min-width:240px}
+table.dt td.m{font-family:var(--mono);font-size:12px}
+table.dt td.y{color:var(--accent);font-weight:700;text-align:center}
+.badge{display:inline-block;font:600 11px var(--mono);padding:2px 6px;border-radius:4px;background:#e8ecf2}
+.note{font-size:12.5px;color:var(--ink2);margin-top:8px}
+.alert{padding:12px 14px;border-radius:6px;font-size:13px;margin-top:12px}
+.alert.err{background:var(--err-soft);color:var(--err)}
+.alert.warn{background:var(--warn-soft);color:var(--warn)}
+details.rules{margin-top:24px}
+details.rules summary{cursor:pointer;font-weight:600}
+details.rules ul{color:var(--ink2);font-size:13px}
+footer{color:var(--ink3);font-size:12px;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1>SIS Matrix Generator</h1><p>Part list → SIS Material Classification Matrix · Gliwice X250</p></div>
+  <span class="tag">runs locally in your browser · no data leaves this page</span>
+</div></header>
+
+<main>
+<div class="grid">
+  <section class="card">
+    <h2><span class="step-n">1</span>Upload the part list</h2>
+    <p class="sub">Standard GL ILE part list (.xlsm / .xlsx) with the <b>PARTLIST</b> sheet.</p>
+    <div class="drop" id="drop" tabindex="0">
+      <strong>Drop the part list here</strong>
+      <span>or click to browse your computer</span>
+      <div class="file" id="fileName"></div>
+    </div>
+    <input type="file" id="fileIn" accept=".xlsx,.xlsm,.xlsb,.xls" hidden>
+    <div class="opts">
+      <div class="dictline">
+        <span><b>Sub-class dictionary:</b> <span id="dictName">built-in · Subclasses.xlsx (130 keywords)</span></span>
+        <button class="linkbtn" id="dictBtn">Replace…</button>
+        <input type="file" id="dictIn" accept=".xlsx,.xlsm" hidden>
+      </div>
+      <label class="opt"><input type="checkbox" id="mixed">
+        <span><b>Count mixed flows in JIS4</b> — also count column AK values such as <code>LINESIDE + SUB</code> or <code>LINESIDE + KIT</code>. Off = only exact KIT, SEQ, SUB.</span></label>
+    </div>
+    <div id="errBox"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step-n">2</span>Process</h2>
+    <p class="sub">Every step the generator takes, with what it found.</p>
+    <ol class="proc" id="proc"></ol>
+  </section>
+</div>
+
+<section id="results" class="hidden">
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <div class="resultsHead">
+      <div><h2>SIS Material Classification Matrix</h2><p id="resSub"></p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn ghost" id="slim" title="PARTLIST sheet only, values only - small enough for Copilot Studio (16 MB limit)">Export slim part list for Copilot</button>
+        <button class="btn" id="dl">⬇ Download SIS matrix (.xlsx)</button>
+      </div>
+    </div>
+    <div class="mwrap"><table class="mx" id="mx"></table></div>
+    <div class="legend">
+      <span><i style="background:var(--green)"></i>Recommended flow (green box)</span>
+      <span><i style="background:var(--grey)"></i>Not a recommended flow for this sub-class</span>
+      <span><i style="background:#fff"></i>Neutral</span>
+      <span>Filled by this tool: <b>J</b> JIS1 = SILS · <b>L</b> JIS3 = VAA · <b>M</b> JIS4 = KIT + SEQ + SUB. Click a number to see its parts.</span>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <div class="resultsHead"><div><h2>Part detail</h2><p>Every part, the keyword that classified it and which column it was counted in. Included as a sheet in the download.</p></div></div>
+    <div class="dtools">
+      <input id="q" placeholder="Search part number or description…">
+      <select id="fSub"><option value="">All sub-classes</option></select>
+      <select id="fFlow">
+        <option value="">All parts</option><option value="J">Counted in JIS1 (SILS)</option>
+        <option value="L">Counted in JIS3 (VAA)</option><option value="M">Counted in JIS4 (KIT/SEQ/SUB)</option>
+        <option value="D">No keyword matched → C</option>
+      </select>
+      <span id="count" class="note"></span>
+    </div>
+    <div class="tscroll"><table class="dt" id="dt"></table></div>
+  </div>
+
+  <details class="rules card" style="margin-top:20px">
+    <summary>Rules used</summary>
+    <ul>
+      <li><b>Rows read:</b> sheet <code>PARTLIST</code>, every row below the header row (<code>Designation [EN]</code>) whose part number (column E) starts with a digit.</li>
+      <li><b>Sub-class:</b> column H <code>Designation [EN]</code> is compared with the dictionary keywords in order; the first keyword contained in the description (case-insensitive) gives the sub-class. No match → <b>C</b>. Same logic as the formula in Subclasses.xlsx.</li>
+      <li><b>B–G:</b> Class, Type, Sub-Class, Sub-Group and Examples come from the standard SIS matrix layout.</li>
+      <li><b>J · JIS1:</b> parts whose column AJ (<code>Not for ILE scope</code>) is exactly <code>SILS</code>.</li>
+      <li><b>L · JIS3:</b> parts whose column AJ is exactly <code>VAA</code>.</li>
+      <li><b>M · JIS4:</b> parts whose column AK (<code>Flow</code>) is <code>KIT</code>, <code>SEQ</code> or <code>SUB</code> (spaces trimmed). Mixed values only when the option is on.</li>
+      <li>Old example numbers in the template (H–S) are cleared; only J, L and M are filled.</li>
+    </ul>
+  </details>
+</section>
+</main>
+<footer>SIS Matrix Generator · single-file tool · logic mirrors <code>sis_matrix_generator.py</code></footer>
+
+<script>
+"use strict";
+const DICT_DEFAULT = [["DIESEL ENGINE", "AA.1", "Powertrain, Dashboards, Harnesses / Engines"], ["ENGINE", "AA.1", "Powertrain, Dashboards, Harnesses / Engines, Harnesses"], ["MOTORE", "AA.1", "Powertrain, Dashboards, Harnesses / Engines"], ["TRANSMIS", "AA.1", "Powertrain, Dashboards, Harnesses / Gearboxes"], ["CAMBIO", "AA.1", "Powertrain, Dashboards, Harnesses / Gearboxes"], ["DASHB", "AA.1", "Powertrain, Dashboards, Harnesses / Dashboards"], ["PLANCIA", "AA.1", "Powertrain, Dashboards, Harnesses / Cockpits"], ["FACIA", "AA.1", "Powertrain, Dashboards, Harnesses / Dashboards"], ["FASCIA", "AA.1", "Powertrain, Dashboards, Harnesses / Front end"], ["BUMPER", "AA.1", "Powertrain, Dashboards, Harnesses / Bumpers"], ["PARAURTI", "AA.1", "Powertrain, Dashboards, Harnesses / Bumpers"], ["WHEEL", "AA.1", "Powertrain, Dashboards, Harnesses / Wheels, Rims"], ["RUOTA", "AA.1", "Powertrain, Dashboards, Harnesses / Wheels"], ["CERCHIO", "AA.1", "Powertrain, Dashboards, Harnesses / Rims"], ["WIRING", "AA.1", "Powertrain, Dashboards, Harnesses / Electrical harnesses"], ["HARNESS", "AA.1", "Powertrain, Dashboards, Harnesses / Wiring harnesses"], ["CABLAGGIO", "AA.1", "Powertrain, Dashboards, Harnesses / Harnesses"], ["BATTERY", "AA.1", "Powertrain, Dashboards, Harnesses / Batteries"], ["BATTERIA", "AA.1", "Powertrain, Dashboards, Harnesses / Batteries"], ["CHARGER", "AA.1", "Powertrain, Dashboards, Harnesses / Chargers"], ["STARTER", "AA.3", "Electronic Modules, Steering / Starters, Modules"], ["MOTORINO", "AA.3", "Electronic Modules, Steering / Starters, Small motors"], ["STEER", "AA.3", "Electronic Modules, Steering / Steering systems"], ["STERZO", "AA.3", "Electronic Modules, Steering / Steering systems"], ["CONTROL", "AA.3", "Electronic Modules, Steering / Controllers, Modules"], ["INSTRUMENT", "AA.3", "Electronic Modules, Steering / Instrument clusters"], ["CLUSTER", "AA.3", "Electronic Modules, Steering / Meters, Gauges"], ["QUADRO", "AA.3", "Electronic Modules, Steering / Dashboards, Indicators"], ["SWITCH", "AA.3", "Electronic Modules, Steering / Switches"], ["DEVIO", "AA.3", "Electronic Modules, Steering / Combination switches"], ["INTERRUTTORE", "AA.3", "Electronic Modules, Steering / Switches"], ["CENTRALINA", "AA.3", "Electronic Modules, Steering / Central modules"], ["SENSOR", "AA.3", "Electronic Modules, Steering / Sensors"], ["SENSORE", "AA.3", "Electronic Modules, Steering / Sensors"], ["STRUT", "AA.4", "Suspension Struts, Shocks, ABS / Struts, Brakes"], ["SHOCK", "AA.4", "Suspension Struts, Shocks, ABS / Shock absorbers"], ["AMMORTIZZATORE", "AA.4", "Suspension Struts, Shocks, ABS / Shock absorbers"], ["ABS", "AA.4", "Suspension Struts, Shocks, ABS / ABS systems"], ["BRAKE", "AA.4", "Suspension Struts, Shocks, ABS / Brakes"], ["FRENO", "AA.4", "Suspension Struts, Shocks, ABS / Brakes"], ["SUSPENS", "AA.2", "Suspensions, Exhaust, Pipes / Suspensions, Pipes"], ["SOSPENS", "AA.2", "Suspensions, Exhaust, Pipes / Suspensions"], ["MEMBER", "AA.2", "Suspensions, Exhaust, Pipes / Cross members, Beams"], ["TRAVERSA", "AA.2", "Suspensions, Exhaust, Pipes / Cross beams"], ["EXHAUST", "AA.2", "Suspensions, Exhaust, Pipes / Exhaust systems"], ["SCARICO", "AA.2", "Suspensions, Exhaust, Pipes / Exhausts"], ["AXLE", "AA.2", "Suspensions, Exhaust, Pipes / Axles, Drive axles"], ["ASSALE", "AA.2", "Suspensions, Exhaust, Pipes / Axles"], ["SILENZIATORE", "AA.2", "Suspensions, Exhaust, Pipes / Mufflers"], ["TRIM", "AB.1", "Large Trim Panels, Seats, Doors / Panels, Seats"], ["PANEL", "AB.1", "Large Trim Panels, Seats, Doors / Panels, Body skins"], ["PANNELLO", "AB.1", "Large Trim Panels, Seats, Doors / Panels"], ["RIVESTIMENTO", "AB.1", "Large Trim Panels, Seats, Doors / Upholstery"], ["GRILL", "AB.1", "Large Trim Panels, Seats, Doors / Grilles, Grille covers"], ["GRIGLIA", "AB.1", "Large Trim Panels, Seats, Doors / Grilles, Grates"], ["SEAT", "AB.1", "Large Trim Panels, Seats, Doors / Seats, Seat cushions"], ["SEDILE", "AB.1", "Large Trim Panels, Seats, Doors / Seats"], ["CONSOLE", "AB.1", "Large Trim Panels, Seats, Doors / Consoles"], ["SUNVISOR", "AB.1", "Large Trim Panels, Seats, Doors / Sun visors"], ["PARASOLE", "AB.1", "Large Trim Panels, Seats, Doors / Sun visors"], ["DOOR", "AB.1", "Large Trim Panels, Seats, Doors / Doors, Door panels"], ["PORTA", "AB.1", "Large Trim Panels, Seats, Doors / Doors"], ["ARMREST", "AB.1", "Large Trim Panels, Seats, Doors / Armrests"], ["BRACCIOLO", "AB.1", "Large Trim Panels, Seats, Doors / Armrests"], ["GLASS", "AB.2", "Glass, Insulation, Roof & Floor / Glass, Insulation"], ["VETRO", "AB.2", "Glass, Insulation, Roof & Floor / Glass panes"], ["ROOF", "AB.2", "Glass, Insulation, Roof & Floor / Roofs, Headliners"], ["TETTO", "AB.2", "Glass, Insulation, Roof & Floor / Roofs"], ["FLOOR", "AB.2", "Glass, Insulation, Roof & Floor / Floors, Carpets"], ["PAVIMENTO", "AB.2", "Glass, Insulation, Roof & Floor / Floors"], ["HEADLINE", "AB.2", "Glass, Insulation, Roof & Floor / Headliners"], ["HEADLINING", "AB.2", "Glass, Insulation, Roof & Floor / Headliners"], ["CARPET", "AB.2", "Glass, Insulation, Roof & Floor / Carpets"], ["MANIGLIA", "AC", "Handles, Belts, Hub Covers / Handles, Belts"], ["HANDLE", "AC", "Handles, Belts, Hub Covers / Handles, Grips"], ["CINTURA", "AC", "Handles, Belts, Hub Covers / Seat belts"], ["BELT", "AC", "Handles, Belts, Hub Covers / Belts"], ["POIGNEE", "AC", "Handles, Belts, Hub Covers / Door handles"], ["PIPE", "AA.2", "Suspensions, Exhaust, Pipes / Pipes, Lines"], ["TUBE", "AA.2", "Suspensions, Exhaust, Pipes / Tubes"], ["TUBO", "AA.2", "Suspensions, Exhaust, Pipes / Pipes"], ["HOSE", "AA.2", "Suspensions, Exhaust, Pipes / Hoses, Flexible pipes"], ["MANICOTTO", "AA.2", "Suspensions, Exhaust, Pipes / Rubber hoses"], ["HEADLAMP", "B", "Small Components / Headlamps, Lamps"], ["FANALE", "B", "Small Components / Lamps, Lights"], ["LUCE", "B", "Small Components / Lighting"], ["LIGHT", "B", "Small Components / Lighting, Small lamps"], ["ANTENNA", "B", "Small Components / Antennas"], ["AERIAL", "B", "Small Components / Antennas"], ["SUPPORTO", "B", "Small Components / Brackets, Holders"], ["SUPPORT", "B", "Small Components / Brackets, Holders"], ["STAFFA", "B", "Small Components / Brackets, Mountings"], ["BRACKET", "B", "Small Components / Brackets, Angle brackets"], ["GUARNIZIONE", "B", "Small Components / Gaskets, Seals"], ["GASKET", "B", "Small Components / Gaskets"], ["SEAL", "B", "Small Components / Seals"], ["TAPPO", "B", "Small Components / Blanking caps, Plugs"], ["PLUG", "B", "Small Components / Blanking caps, Plugs"], ["COVER", "AB.1", "Large Trim Panels, Seats, Doors / Covers, Shields"], ["COPERTURA", "AB.1", "Large Trim Panels, Seats, Doors / Shields"], ["BOX", "AA.3", "Electronic Modules, Steering / Fuse boxes"], ["SCATOLA", "AA.3", "Electronic Modules, Steering / Boxes"], ["CAVO", "AA.1", "Powertrain, Dashboards, Harnesses / Cables, Wires"], ["CAVI", "AA.1", "Powertrain, Dashboards, Harnesses / Cables"], ["COLLARE", "B", "Small Components / Collars, Bands"], ["CLAMP", "B", "Small Components / Collars, Clamps"], ["SPACER", "B", "Small Components / Spacers, Washers"], ["DISTANZIALE", "B", "Small Components / Spacers"], ["REINFORCEMENT", "B", "Small Components / Reinforcements"], ["RINFORZO", "B", "Small Components / Reinforcements"], ["EMBLEM", "B", "Small Components / Emblems"], ["EMBLEMA", "B", "Small Components / Emblems"], ["BADGE", "B", "Small Components / Badges"], ["LABEL", "B", "Small Components / Labels"], ["TARGHETTA", "B", "Small Components / Nameplates"], ["VITE", "C", "Fasteners (Screws, Bolts, Clips) / Bolts, Screws"], ["SCREW", "C", "Fasteners (Screws, Bolts, Clips) / Bolts, Screws"], ["BOLT", "C", "Fasteners (Screws, Bolts, Clips) / Bolts, Screws"], ["BULLONE", "C", "Fasteners (Screws, Bolts, Clips) / Bolts, Screws"], ["DADO", "C", "Fasteners (Screws, Bolts, Clips) / Nuts"], ["NUT", "C", "Fasteners (Screws, Bolts, Clips) / Nuts"], ["RIVET", "C", "Fasteners (Screws, Bolts, Clips) / Rivets"], ["RIBATTINO", "C", "Fasteners (Screws, Bolts, Clips) / Rivets"], ["RIVETTO", "C", "Fasteners (Screws, Bolts, Clips) / Rivets"], ["BOTTONE", "C", "Fasteners (Screws, Bolts, Clips) / Clips, Snap fasteners"], ["MOLLETTA", "C", "Fasteners (Screws, Bolts, Clips) / Spring clips, Buckles"], ["AGRAFE", "C", "Fasteners (Screws, Bolts, Clips) / Clips, Spring clips"], ["CLIP", "C", "Fasteners (Screws, Bolts, Clips) / Clips, Fasteners"], ["PIN", "C", "Fasteners (Screws, Bolts, Clips) / Pins, Studs"], ["PERNO", "C", "Fasteners (Screws, Bolts, Clips) / Pivot pins, Studs"]];
+const TEMPLATE_B64 = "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";
+
+const MATRIX = [
+  // sub, row, classB, classC, type, subgroup, examples, fill per col (H..S)
+  {sc:"AA.1",r:7, b:"A",c:"A",t:"EXPENSIVE",f:"many variations large",g:"Engines, Transmissions, Dashboards, Fascia-Bumper Systems, Wheels"},
+  {sc:"AA.2",r:8, b:"A",c:"A",t:"EXPENSIVE",f:"large",g:"Front suspensions, front member, exhaust pipes"},
+  {sc:"AA.3",r:9, b:"A",c:"A",t:"EXPENSIVE",f:"many variations",g:"Starter Motor, Steering Column Switch, Corner module, Engine controller, Instrument Clusters"},
+  {sc:"AA.4",r:10,b:"A",c:"A",t:"EXPENSIVE",f:"other expensive parts",g:"Front struts/shock, ABS Control Unit, high theft parts"},
+  {sc:"AB.1",r:11,b:"A",c:"B",t:"LARGE",f:"many variations",g:"Interior trim panels, Radiator grilles, Steering wheels, body panels"},
+  {sc:"AB.2",r:12,b:"A",c:"B",t:"LARGE",f:"other large",g:"Door glass, sound insulation, headliner, floor panels"},
+  {sc:"AC",  r:13,b:"A",c:"C",t:"MANY VARIATIONS",f:"",g:"Wheel hub covers, exterior door handles, seat belts"},
+  {sc:"B",   r:15,b:"B",c:"B",t:"NORMAL",f:"",g:"Light clusters, small trims, radio antennas"},
+  {sc:"C",   r:16,b:"C",c:"C",t:"SMALL AND CHEAP",f:"",g:"Wheel bolts, nuts, screws, clips, push pins"},
+];
+// template colours (columns I..S) for the on-screen replica; H is white everywhere
+const COLS = ["I","J","K","L","M","N","O","P","Q","R","S"];
+const FILL = {
+  "AA.1":{I:"g1",J:"g1",M:"g3",Q:"g2"}, "AA.2":{I:"g1",J:"g1",Q:"g2"}, "AA.3":{Q:"g1"}, "AA.4":{Q:"g1"},
+  "AB.1":{M:"g2",Q:"g1"}, "AB.2":{M:"g1",Q:"g2"}, "AC":{M:"g2",Q:"g1"}, "B":{Q:"g1"}, "C":{Q:"g1"}
+};
+const GREY = new Set(["K","L","N","O","P","R","S"]);
+const KEEP_TEXT = new Set(["H13","I13","H16","I16"]);
+const M_VALUES = new Set(["KIT","SEQ","SUB"]);
+
+let DICT = DICT_DEFAULT, dictLabel = "built-in · Subclasses.xlsx (130 keywords)";
+let lastFile = null, state = null, sel = null;
+
+const $ = id => document.getElementById(id);
+const norm = v => v == null ? "" : String(v).replace(/\s+/g," ").trim().toUpperCase();
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n.toLocaleString("en-US");
+const tick = () => new Promise(r => setTimeout(r, 20));
+
+/* ---------- process log ---------- */
+let t0 = 0;
+function stepStart(title){
+  const li = document.createElement("li"); li.className = "run";
+  li.innerHTML = `<span class="ms"></span><div class="t">${esc(title)}</div><div class="d"></div>`;
+  $("proc").appendChild(li); li._t = performance.now(); return li;
+}
+function stepEnd(li, detail, cls="ok"){
+  li.className = cls; li.querySelector(".d").innerHTML = detail || "";
+  li.querySelector(".ms").textContent = Math.round(performance.now() - li._t) + " ms";
+}
+function fail(li, msg){ if(li) stepEnd(li, esc(msg), "err"); $("errBox").innerHTML = `<div class="alert err">${esc(msg)}</div>`; }
+
+/* ---------- classify ---------- */
+function classify(desc){
+  const s = norm(desc);
+  for (const [kw, sc] of DICT){ if (s.includes(kw.toUpperCase())) return [sc, kw.toUpperCase()]; }
+  return ["C","DEFAULT"];
+}
+
+/* ---------- read part list ---------- */
+function colIdx(L){ return XLSX.utils.decode_col(L); }
+function readPartlist(buf){
+  const wb = XLSX.read(buf, {type:"array", sheets:["PARTLIST"], dense:true, cellFormula:false, cellHTML:false, cellText:false, cellStyles:false, cellDates:false});
+  const ws = wb.Sheets["PARTLIST"];
+  if (!ws) throw new Error("Sheet 'PARTLIST' was not found in this workbook. Sheets: " + wb.SheetNames.join(", "));
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null, blankrows:true});
+  return rows;
+}
+
+async function run(file){
+  $("proc").innerHTML = ""; $("errBox").innerHTML = ""; $("results").classList.add("hidden");
+  lastFile = file; sel = null;
+  let li;
+  try{
+    li = stepStart("Load file");
+    await tick();
+    const buf = await file.arrayBuffer();
+    stepEnd(li, `<code>${esc(file.name)}</code> · ${(file.size/1048576).toFixed(1)} MB`);
+
+    li = stepStart("Parse sheet PARTLIST");
+    await tick();
+    const rows = readPartlist(buf);
+    stepEnd(li, `${fmt(rows.length)} rows in sheet (other sheets skipped for speed)`);
+
+    li = stepStart("Locate header row and key columns");
+    await tick();
+    const hi = rows.slice(0,40).findIndex(r => (r||[]).some(v => norm(v) === "DESIGNATION [EN]"));
+    if (hi < 0) throw new Error("Header row with 'Designation [EN]' not found in the first 40 rows.");
+    const hdr = rows[hi];
+    const H = colIdx("H"), AJ = colIdx("AJ"), AK = colIdx("AK"), E = colIdx("E"), D = colIdx("D"), G = colIdx("G");
+    const warn = [];
+    if (norm(hdr[H]) !== "DESIGNATION [EN]") warn.push(`column H is "${hdr[H]}"`);
+    if (norm(hdr[AJ]) !== "NOT FOR ILE SCOPE") warn.push(`column AJ is "${hdr[AJ]}"`);
+    if (norm(hdr[AK]) !== "FLOW") warn.push(`column AK is "${hdr[AK]}"`);
+    const week = rows[1] && rows[1][1];
+    stepEnd(li, `Header on row ${hi+1}. H = <code>${esc(hdr[H])}</code>, AJ = <code>${esc(hdr[AJ])}</code>, AK = <code>${esc(hdr[AK])}</code>` +
+      (week ? ` · part list week <b>WK${esc(week)}</b>` : "") +
+      (warn.length ? `<br><b style="color:var(--warn)">Check layout:</b> ${esc(warn.join("; "))}` : ""), warn.length ? "warn" : "ok");
+
+    li = stepStart("Collect part rows");
+    await tick();
+    const parts = [];
+    let skipped = 0;
+    for (let i = hi+1; i < rows.length; i++){
+      const r = rows[i] || [];
+      const pn = r[E];
+      if (pn == null || !/^\d/.test(String(pn).trim())) { if (r.some(v => v != null && v !== "")) skipped++; continue; }
+      parts.push({row:i+1, pn, pn8:r[D], fr:r[G], desc:r[H], aj:r[AJ], ak:r[AK]});
+    }
+    if (!parts.length) throw new Error("No part rows found (column E should hold part numbers).");
+    stepEnd(li, `${fmt(parts.length)} parts · ${skipped} non-part rows skipped (source labels, totals)`);
+
+    li = stepStart("Classify parts into sub-classes");
+    await tick();
+    const mixed = $("mixed").checked;
+    const T = {}, J = {}, L = {}, M = {};
+    MATRIX.forEach(m => { T[m.sc]=J[m.sc]=L[m.sc]=M[m.sc]=0; });
+    let defaults = 0, mixedSeen = 0;
+    const ajVals = {}, akVals = {};
+    for (const p of parts){
+      [p.sub, p.kw] = classify(p.desc);
+      if (p.kw === "DEFAULT") defaults++;
+      const aj = norm(p.aj), ak = norm(p.ak);
+      ajVals[aj||"(blank)"] = (ajVals[aj||"(blank)"]||0)+1; akVals[ak||"(blank)"] = (akVals[ak||"(blank)"]||0)+1;
+      const akTokens = ak.replace(/\+/g," ").split(" ").filter(Boolean);
+      const isMixed = !M_VALUES.has(ak) && akTokens.some(t => M_VALUES.has(t));
+      if (isMixed) mixedSeen++;
+      p.J = aj === "SILS"; p.L = aj === "VAA"; p.M = M_VALUES.has(ak) || (mixed && isMixed);
+      if (!(p.sub in T)) { T[p.sub]=J[p.sub]=L[p.sub]=M[p.sub]=0; }
+      T[p.sub]++; J[p.sub]+=p.J; L[p.sub]+=p.L; M[p.sub]+=p.M;
+    }
+    stepEnd(li, `Dictionary: ${esc(dictLabel)}. ` +
+      MATRIX.map(m => `${m.sc}&nbsp;<b>${fmt(T[m.sc])}</b>`).join(" · ") +
+      `<br>${fmt(defaults)} parts had no keyword and defaulted to C.`);
+
+    li = stepStart("Count flows per sub-class (J, L, M)");
+    await tick();
+    const sum = o => Object.values(o).reduce((a,b)=>a+b,0);
+    const top = o => Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `${esc(k)} ${v}`).join(", ");
+    stepEnd(li, `JIS1 ← AJ = SILS: <b>${fmt(sum(J))}</b> · JIS3 ← AJ = VAA: <b>${fmt(sum(L))}</b> · JIS4 ← AK ∈ {KIT, SEQ, SUB}: <b>${fmt(sum(M))}</b>` +
+      `<br>AJ values seen: ${top(ajVals)}<br>AK values seen: ${top(akVals)}` +
+      (mixedSeen ? `<br>${mixedSeen} parts have mixed AK values (e.g. LINESIDE + SUB): <b>${mixed ? "counted" : "not counted"}</b> in JIS4.` : ""),
+      mixedSeen && !mixed ? "warn" : "ok");
+
+    state = {rows, file:file.name, week, parts, T, J, L, M, defaults, mixed, hi:hi+1, hdr:[hdr[H],hdr[AJ],hdr[AK]]};
+
+    li = stepStart("Build SIS matrix workbook from template");
+    await tick();
+    state.blob = await buildWorkbook(state);
+    stepEnd(li, `Template filled: B–G layout, J/L/M counts, plus sheets <i>Part Detail</i> and <i>Process Log</i> · ${(state.blob.size/1024).toFixed(0)} KB`);
+
+    render();
+  }catch(e){ console.error(e); fail(li, e.message || String(e)); }
+}
+
+/* ---------- workbook (ExcelJS, keeps template styling) ---------- */
+function b64ToBuf(b64){ const s = atob(b64), u = new Uint8Array(s.length); for (let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u.buffer; }
+async function buildWorkbook(st){
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(b64ToBuf(TEMPLATE_B64));
+  const ws = wb.getWorksheet("SIS Matrix") || wb.worksheets[0];
+  const isSlave = c => c.isMerged && c.master && c.master.address !== c.address;
+  for (let r = 7; r <= 17; r++){
+    for (const L of ["H",...COLS]){
+      const c = ws.getCell(L + r);
+      if (KEEP_TEXT.has(L + r) || isSlave(c)) continue;
+      c.value = null;
+    }
+  }
+  for (const m of MATRIX){
+    const put = (L, v) => { const c = ws.getCell(L + m.r); if (!isSlave(c)) c.value = v || null; };
+    put("C", m.c); put("D", m.t); put("E", m.sc); put("F", m.f); put("G", m.g);
+    for (const [L, v] of [["J", st.J[m.sc]], ["L", st.L[m.sc]], ["M", st.M[m.sc]]]){
+      const c = ws.getCell(L + m.r);
+      c.value = v;
+      c.font = Object.assign({}, c.font || {}, {bold:true, color:{argb:"FF000000"}});
+      c.alignment = {horizontal:"center", vertical:"middle"};
+    }
+  }
+  ws.getCell("B7").value = "A"; ws.getCell("B15").value = "B"; ws.getCell("B16").value = "C";
+  if (st.week) ws.getCell("A1").value = `SIS Material Classification Matrix (X250 model) - Part list WK${st.week}`;
+
+  const pd = wb.addWorksheet("Part Detail", {views:[{state:"frozen", ySplit:1}]});
+  pd.columns = [
+    {header:"Part list row",key:"row",width:9},{header:"Part number",key:"pn",width:14},{header:"Part number [8 digit]",key:"pn8",width:12},
+    {header:"Designation [FR]",key:"fr",width:34},{header:"Designation [EN]",key:"desc",width:40},{header:"Sub-Class",key:"sub",width:9},
+    {header:"Matched keyword",key:"kw",width:16},{header:"Not for ILE scope (AJ)",key:"aj",width:16},{header:"Flow (AK)",key:"ak",width:16},
+    {header:"JIS1 (SILS)",key:"J",width:9},{header:"JIS3 (VAA)",key:"L",width:9},{header:"JIS4 (KIT/SEQ/SUB)",key:"M",width:12}];
+  for (const p of st.parts) pd.addRow({...p, J:p.J?1:0, L:p.L?1:0, M:p.M?1:0});
+  pd.getRow(1).eachCell(c => { c.font = {bold:true,color:{argb:"FFFFFFFF"}}; c.fill = {type:"pattern",pattern:"solid",fgColor:{argb:"FF1F3864"}}; c.alignment = {wrapText:true,vertical:"middle"}; });
+  pd.autoFilter = {from:"A1", to:{row:1, column:12}};
+
+  const lg = wb.addWorksheet("Process Log");
+  lg.columns = [{width:34},{width:70}];
+  const sum = o => MATRIX.reduce((a,m)=>a+o[m.sc],0);
+  const log = [
+    ["Generated", new Date().toISOString().slice(0,16).replace("T"," ")], ["Input file", st.file], ["Part list week", st.week ?? ""],
+    ["Header row", st.hi], ["Column H header", st.hdr[0]], ["Column AJ header", st.hdr[1]], ["Column AK header", st.hdr[2]],
+    ["Parts read", st.parts.length], ["Dictionary keywords", DICT.length], ["Dictionary source", dictLabel],
+    ["Parts with no keyword -> C", st.defaults], ["Mixed AK values counted in JIS4", st.mixed ? "Yes" : "No"], [],
+    ["Sub-Class","Parts | JIS1 SILS | JIS3 VAA | JIS4 KIT/SEQ/SUB"],
+    ...MATRIX.map(m => [m.sc, `${st.T[m.sc]} | ${st.J[m.sc]} | ${st.L[m.sc]} | ${st.M[m.sc]}`]),
+    ["TOTAL", `${sum(st.T)} | ${sum(st.J)} | ${sum(st.L)} | ${sum(st.M)}`]];
+  log.forEach(r => lg.addRow(r));
+  lg.getRow(14).font = {bold:true};
+
+  const out = await wb.xlsx.writeBuffer();
+  return new Blob([out], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+
+/* ---------- render ---------- */
+function render(){
+  const st = state, sum = o => MATRIX.reduce((a,m)=>a+o[m.sc],0);
+  $("results").classList.remove("hidden");
+  $("resSub").textContent = `${st.file}${st.week ? " · WK" + st.week : ""} · ${fmt(st.parts.length)} parts`;
+  const k = (l,v,s) => `<div class="kpi"><div class="l">${l}</div><div class="v">${fmt(v)}</div><div class="s">${s}</div></div>`;
+  $("kpis").innerHTML = k("Parts read", st.parts.length, "rows in PARTLIST") + k("JIS1 · SILS", sum(st.J), "column AJ → J") +
+    k("JIS3 · VAA", sum(st.L), "column AJ → L") + k("JIS4 · KIT/SEQ/SUB", sum(st.M), "column AK → M") +
+    k("Defaulted to C", st.defaults, "no dictionary keyword");
+
+  let h = `<thead><tr><th colspan="18" class="title">SIS Material Classification Matrix (X250 model)${st.week ? " – Part list WK" + esc(st.week) : ""}</th></tr>
+  <tr><th colspan="6" rowspan="2" style="font-weight:400">All parts recommended to be in the Green boxes.<br>If not, a business reason must be provided.</th>
+  <th colspan="2">Recommended Stock Coverage</th><th colspan="10">Recommended Part Flow Type</th></tr>
+  <tr><th colspan="2">Stock Coverage Days (SCD)</th><th colspan="4">JIS</th><th>JIT</th><th colspan="5">Indirect</th></tr>
+  <tr><th colspan="2">Class</th><th>Type</th><th>Sub-Class</th><th>Sub-Group</th><th>Examples</th><th>Not Compliant<br>(&gt;2 h)</th><th>Compliant<br>(&lt;2 h)</th>
+  <th>Supplier Sequenced Build</th><th>Supplier Sequenced Shipped</th><th>3PL Sequenced Shipped</th><th>Internal Sequencing / Kitting</th><th>Internal 3PL Sequencing Kitting</th><th>Direct JIT Shipping</th><th>Internal ASRS</th><th>Internal Warehouse</th><th>Stellantis Consolidation Center</th><th>3PL Consolidation Center</th></tr>
+  <tr><th colspan="8"></th><th>JIS1</th><th>JIS2</th><th>JIS3</th><th>JIS4</th><th>JIS5</th><th>JIT1</th><th>IND1</th><th>IND2</th><th>IND3</th><th>IND4</th></tr></thead><tbody>`;
+  MATRIX.forEach((m, i) => {
+    h += "<tr>";
+    if (i === 0) h += `<td rowspan="7"><b>A</b></td>`;
+    if (m.sc === "B") h += `<td><b>B</b></td>`;
+    if (m.sc === "C") h += `<td><b>C</b></td>`;
+    if (i === 0) h += `<td rowspan="4"><b>A</b></td>`;
+    if (m.sc === "AB.1") h += `<td rowspan="2"><b>B</b></td>`;
+    if (m.sc === "AC") h += `<td><b>C</b></td>`;
+    if (m.sc === "B") h += `<td><b>B</b></td>`;
+    if (m.sc === "C") h += `<td><b>C</b></td>`;
+    h += `<td>${m.t}</td><td><b>${m.sc}</b></td><td>${m.f}</td><td class="ex">${m.g}</td>`;
+    const scd = m.sc === "AC" ? ["&gt; 3 days","&lt; 3 days"] : m.sc === "C" ? ["&gt; 7 days","&lt; 7 days"] : ["",""];
+    h += `<td style="font-size:11px">${scd[0]}</td><td class="${FILL[m.sc].I||""}" style="font-size:11px">${scd[1]}</td>`;
+    for (const L of COLS.slice(1)){
+      const cls = [FILL[m.sc][L] || (GREY.has(L) ? "gr" : "")];
+      let v = "";
+      if (L === "J" || L === "L" || L === "M"){
+        v = st[L][m.sc]; cls.push("n", "click");
+        if (sel && sel.sc === m.sc && sel.col === L) cls.push("sel");
+      }
+      h += `<td class="${cls.join(" ")}" ${v!=="" ? `data-sc="${m.sc}" data-col="${L}" title="Show these parts"` : ""}>${v}</td>`;
+    }
+    h += "</tr>";
+  });
+  h += `<tr><td colspan="8" style="text-align:right"><b>Total</b></td><td class="n">${fmt(sum(st.J))}</td><td></td><td class="n">${fmt(sum(st.L))}</td><td class="n">${fmt(sum(st.M))}</td><td colspan="6"></td></tr></tbody>`;
+  $("mx").innerHTML = h;
+  $("mx").querySelectorAll("td.click").forEach(td => td.onclick = () => {
+    sel = {sc:td.dataset.sc, col:td.dataset.col}; $("fSub").value = sel.sc; $("fFlow").value = sel.col; render(); $("dt").scrollIntoView({behavior:"smooth", block:"center"});
+  });
+
+  const fs = $("fSub"); if (fs.options.length === 1) MATRIX.forEach(m => fs.add(new Option(m.sc, m.sc)));
+  renderDetail();
+}
+
+function renderDetail(){
+  if (!state) return;
+  const q = norm($("q").value), sub = $("fSub").value, fl = $("fFlow").value;
+  const rows = state.parts.filter(p =>
+    (!sub || p.sub === sub) &&
+    (!fl || (fl === "D" ? p.kw === "DEFAULT" : p[fl])) &&
+    (!q || norm(p.pn).includes(q) || norm(p.desc).includes(q) || norm(p.fr).includes(q)));
+  $("count").textContent = `${fmt(rows.length)} of ${fmt(state.parts.length)} parts`;
+  const yes = b => b ? "✓" : "";
+  let h = `<thead><tr><th>Row</th><th>Part number</th><th>Designation [EN]</th><th>Sub-Class</th><th>Keyword</th><th>AJ · Not for ILE scope</th><th>AK · Flow</th><th>J</th><th>L</th><th>M</th></tr></thead><tbody>`;
+  for (const p of rows.slice(0, 2000)){
+    h += `<tr><td class="m">${p.row}</td><td class="m">${esc(p.pn)}</td><td class="wrap">${esc(p.desc)}</td><td><span class="badge">${p.sub}</span></td>
+    <td class="m">${esc(p.kw)}</td><td>${esc(p.aj)}</td><td>${esc(p.ak)}</td><td class="y">${yes(p.J)}</td><td class="y">${yes(p.L)}</td><td class="y">${yes(p.M)}</td></tr>`;
+  }
+  if (rows.length > 2000) h += `<tr><td colspan="10" class="note">Showing the first 2,000 rows — narrow the filter, or see the full list in the downloaded file.</td></tr>`;
+  $("dt").innerHTML = h + "</tbody>";
+}
+
+/* ---------- wiring ---------- */
+const drop = $("drop");
+drop.onclick = () => $("fileIn").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") $("fileIn").click(); };
+$("fileIn").onchange = e => { const f = e.target.files[0]; if (f) { $("fileName").textContent = f.name; run(f); } e.target.value = ""; };
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) { $("fileName").textContent = f.name; run(f); } });
+$("mixed").onchange = () => { if (lastFile) run(lastFile); };
+$("q").oninput = renderDetail;
+$("fSub").onchange = () => { sel = null; render(); };
+$("fFlow").onchange = () => { sel = null; render(); };
+$("dl").onclick = () => {
+  if (!state?.blob) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(state.blob);
+  a.download = `SIS_matrix_Gliwice_X250${state.week ? "_WK" + state.week : ""}.xlsx`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("slim").onclick = () => {
+  if (!state?.rows) return;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(state.rows), "PARTLIST");
+  XLSX.writeFile(wb, `PARTLIST_slim${state.week ? "_WK" + state.week : ""}.xlsx`, {compression:true});
+};
+$("dictBtn").onclick = () => $("dictIn").click();
+$("dictIn").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try{
+    const wb = XLSX.read(await f.arrayBuffer(), {type:"array"});
+    const name = wb.SheetNames.find(n => norm(n) === "DICTIONARY SUBCLASS");
+    if (!name) throw new Error("Sheet 'Dictionary Subclass' not found in " + f.name);
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:null}).slice(1).filter(r => r[0] && r[1]);
+    if (!rows.length) throw new Error("Dictionary sheet is empty.");
+    DICT = rows.map(r => [String(r[0]).trim(), String(r[1]).trim(), r[2]]);
+    dictLabel = `${f.name} (${DICT.length} keywords)`; $("dictName").textContent = dictLabel;
+    if (lastFile) run(lastFile);
+  }catch(err){ $("errBox").innerHTML = `<div class="alert err">${esc(err.message)}</div>`; }
+};
+window.addEventListener("load", () => {
+  if (typeof XLSX === "undefined" || typeof ExcelJS === "undefined")
+    $("errBox").innerHTML = `<div class="alert err">The Excel libraries could not load from cdn.jsdelivr.net. Check your network / proxy, or host xlsx.full.min.js and exceljs.min.js next to this page (see README).</div>`;
+});
+</script>
+</body>
+</html>
