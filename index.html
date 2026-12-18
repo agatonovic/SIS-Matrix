@@ -89,7 +89,7 @@ table.mx td.ex{text-align:left;font-size:11px;color:var(--ink2);min-width:210px}
 table.mx td.n{font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;min-width:50px}
 table.mx td.g1{background:var(--green)} table.mx td.g2{background:var(--green2)} table.mx td.g3{background:var(--green3)}
 table.mx td.gr{background:var(--grey)}
-table.mx td.st-white{color:#9c5700} table.mx td.st-grey{color:#c00000}
+table.mx td.st-off{color:#c00000}
 table.mx td.click{cursor:pointer}
 table.mx td.click:hover,table.mx td.sel{outline:2px solid var(--navy);outline-offset:-2px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--ink2)}
@@ -149,7 +149,7 @@ footer{color:var(--ink3);font-size:12px;text-align:center;padding:24px}
         <label class="full">Classification
           <select id="mode"><option value="v2">v2 – word-start, tiers, part-list data (recommended)</option><option value="classic">Classic – original plant formula</option></select></label>
         <label>Large if &gt; <input type="number" id="thLarge" value="60" min="1"> L per part</label>
-        <label>Many variations if ≥ <input type="number" id="thVar" value="10" min="2"> variants</label>
+        <label>Many variations if ≥ <input type="number" id="thVar" value="3" min="2"> variants</label>
         <label class="full"><input type="checkbox" id="mixed"> Count mixed flows in JIS4 (e.g. <code>LINESIDE + SUB</code>)</label>
       </div>
     </div>
@@ -176,17 +176,17 @@ footer{color:var(--ink3);font-size:12px;text-align:center;padding:24px}
     </div>
     <div class="mwrap"><table class="mx" id="mx"></table></div>
     <div class="legend">
-      <span><i style="background:var(--green)"></i>Green box = recommended flow (same every week – it is the SIS rule)</span>
-      <span><b style="color:#000">123</b> in a green box</span>
-      <span><b style="color:#9c5700">123</b> white box – move to green if possible</span>
-      <span><b style="color:#c00000">123</b> grey box – not a recommended flow, needs a business reason</span>
+      <span><i style="background:#009E47"></i><i style="background:#33CC33;margin-left:-4px"></i><i style="background:#66FF66;margin-left:-4px"></i><i style="background:#ABFFAB;margin-left:-4px"></i>Green = recommended flow, darker = preferred (official SIS matrix)</span>
+      <span><i style="background:#D9D9D9"></i>no current examples</span>
+      <span><b style="color:#000">123</b> compliant</span>
+      <span><b style="color:#c00000">123</b> outside the green boxes – move if possible, else business reason</span>
       <span>Click a number to see its parts.</span>
     </div>
   </div>
 
   <div class="two">
     <div class="card">
-      <h2>Compliance – are parts in the green boxes?</h2>
+      <h2>Material flow gap analysis</h2>
       <p class="sub" style="margin:0">Parts counted in J, L and M, by the colour of the box they land in.</p>
       <div class="bar" id="compBar"></div><div class="barlegend" id="compLegend"></div>
       <table class="mini" id="compTable"></table>
@@ -233,11 +233,12 @@ footer{color:var(--ink3);font-size:12px;text-align:center;padding:24px}
       <li><b>Sub-class, v2</b> – first source that applies:
         <b>1 Override</b>: a reviewed part (your decision wins).
         <b>2 Keyword</b>: dictionary keywords found in H <code>Designation [EN]</code>, matched at the start of a word (BOX ≠ GEARBOX; keywords of ≤ 3 letters must be a whole word). Several matches: lowest tier wins (1 hardware › 2 component › 3 system), then the longest keyword – so "BUMPER SUPPORT" is a support (B), not a bumper.
-        <b>3 Data</b>: no keyword → SIS criteria from the part list: small-part flag (DW) or Fastners (M) → C; volume per part = container L×W×H ÷ parts per container (BE·BF·BG ÷ BD) above the "large" threshold; Function Code Qty (DT) at or above the "many variations" threshold; expensive only from a price file (top 50 % of BOM value). Expensive → AA.1–AA.4, else large → AB.1/AB.2, else variations → AC, else B.
+        <b>3 Data</b>: no keyword → SIS criteria from the part list: small = under 0.92 in³ per part (no volume known: small-part flag DW or Fastners M) → C; volume per part = container L×W×H ÷ parts per container (BE·BF·BG ÷ BD) above 60 L = large; Function Code Qty (DT) of 3 or more = many variations (thresholds from the official SIS presentation, adjustable above); expensive only from a price file (top 50 % of BOM value). Expensive → AA.1–AA.4, else large → AB.1/AB.2, else variations → AC, else B.
         <b>4 Default</b>: nothing known → C.</li>
       <li><b>Classic</b> reproduces the original Excel formula: first keyword of the original 130 contained anywhere in the description, else C.</li>
       <li><b>J · JIS1</b> = AJ <code>SILS</code> · <b>L · JIS3</b> = AJ <code>VAA</code> · <b>M · JIS4</b> = AK <code>KIT</code>/<code>SEQ</code>/<code>SUB</code>.</li>
-      <li><b>Review flags:</b> part list says "Small Part" but class is AA/AB; quality part classed C; bulky part classed B/C.</li>
+      <li><b>Colours:</b> the official SIS matrix from the presentation (slide 21); darker green = preferred flow, grey = no current examples. The Excel template is used for its layout only.</li>
+      <li><b>Review flags:</b> small part (part-list flag or &lt; 0.92 in³) but class AA/AB; quality part classed C; bulky part classed B/C.</li>
       <li><b>Accuracy</b> = reviewed parts where the automatic class equals the reviewer's class. Draw a review sample for an unbiased figure; reviewing only flagged parts measures the hard cases.</li>
     </ul>
   </details>
@@ -263,13 +264,18 @@ const MATRIX = [
 ];
 const SUBS = MATRIX.map(m => m.sc);
 const COLS = ["I","J","K","L","M","N","O","P","Q","R","S"];
-const FILL = {"AA.1":{I:"g1",J:"g1",M:"g3",Q:"g2"},"AA.2":{I:"g1",J:"g1",Q:"g2"},"AA.3":{Q:"g1"},"AA.4":{Q:"g1"},
-  "AB.1":{M:"g2",Q:"g1"},"AB.2":{M:"g1",Q:"g2"},"AC":{M:"g2",Q:"g1"},"B":{Q:"g1"},"C":{Q:"g1"}};
-const GREY = new Set(["K","L","N","O","P","R","S"]);
+// Official SIS matrix (presentation slide 21). J..S = JIS1..JIS5, JIT1, IND1..IND4. Number = preference (1 = darkest green).
+const SHADE = {1:"009E47", 2:"33CC33", 3:"66FF66", 4:"ABFFAB"}, GREY_FILL = "D9D9D9";
+const SEQ = {J:1,K:1,L:2,M:3}, IND_A = {O:1,P:2,Q:4,S:3}, IND_B = {O:1,P:2,Q:3,S:2};
+const OFFICIAL = {"AA.1":SEQ,"AA.3":SEQ,"AB.1":SEQ,"AA.2":IND_A,"AA.4":IND_A,"AB.2":IND_B,"B":IND_B,"AC":{M:1},"C":{P:1,Q:2,S:1}};
+const GREY = new Set(["N","R"]);
+const SCD = {"AC":["&gt; 2 days","&lt; 2 days"], "C":["&gt; 7 days","&lt; 7 days"]};
+const SMALL_L = 0.92 * 0.016387064;
 const KEEP_TEXT = new Set(["H13","I13","H16","I16"]);
 const M_VALUES = new Set(["KIT","SEQ","SUB"]);
 const FLOW = {J:"JIS1 · SILS", L:"JIS3 · VAA", M:"JIS4 · KIT/SEQ/SUB"};
-const box = (sc, col) => (FILL[sc] && FILL[sc][col]) ? "green" : GREY.has(col) ? "grey" : "white";
+const box = (sc, col) => OFFICIAL[sc][col] ? "green" : GREY.has(col) ? "grey" : "white";
+const bg = (sc, col) => OFFICIAL[sc][col] ? "#" + SHADE[OFFICIAL[sc][col]] : GREY.has(col) ? "#" + GREY_FILL : "#fff";
 
 const $ = id => document.getElementById(id);
 const norm = v => v == null ? "" : String(v).replace(/\s+/g," ").trim().toUpperCase();
@@ -324,8 +330,9 @@ function keywordHit(desc, classic){
   }
   return best;
 }
+function isSmall(p){ return p.vol != null ? p.vol < SMALL_L : (p.quality.startsWith("NO") || p.cat === "FASTNERS"); }
 function dataClass(p, expensive, th){
-  if (p.quality.startsWith("NO") || p.cat === "FASTNERS") return ["C", "small part flag (DW/M)"];
+  if (isSmall(p)) return ["C", p.vol != null ? "small (< 0.92 in³ per part)" : "small part flag (DW/M), no volume"];
   if (p.vol == null && (p.quality === "" || p.quality === "#NODATA")) return [null, ""];
   const large = p.vol != null && p.vol > th.large, vari = (p.variants || 0) >= th.vari;
   let why = (p.vol != null ? `${large ? "large" : "not large"} (${p.vol.toFixed(1)} L/part)` : "no volume") + `, ${vari ? "many" : "few"} variations (${Math.round(p.variants || 0)})`;
@@ -335,7 +342,7 @@ function dataClass(p, expensive, th){
 }
 function flagsFor(p, sc, th){
   const f = [];
-  if (p.quality.startsWith("NO") && /^A[AB]/.test(sc)) f.push("Marked small part in part list but classed " + sc);
+  if (/^A[AB]/.test(sc) && (p.quality.startsWith("NO") || (p.vol != null && p.vol < SMALL_L))) f.push("Small part (part-list flag or < 0.92 in³) but classed " + sc);
   if (sc === "C" && p.quality.startsWith("YES") && p.cat === "PART") f.push("Quality part (not small) classed C");
   if (p.vol != null && p.vol > th.large && (sc === "B" || sc === "C")) f.push(`Bulky (${Math.round(p.vol)} L/part) but classed ${sc}`);
   return f;
@@ -349,7 +356,7 @@ function expensiveSet(){
 }
 function classify(){
   const classic = $("mode").value === "classic";
-  const th = {large: num($("thLarge").value) || 60, vari: num($("thVar").value) || 10};
+  const th = {large: num($("thLarge").value) || 60, vari: num($("thVar").value) || 3};
   const mixed = $("mixed").checked, expensive = expensiveSet();
   const T={},J={},L={},M={}; SUBS.forEach(s => T[s]=J[s]=L[s]=M[s]=0);
   let mixedSeen = 0, changed = 0;
@@ -444,7 +451,7 @@ async function reclassify(log){
       (state.mixedSeen ? `<br>${state.mixedSeen} parts have mixed AK values (e.g. LINESIDE + SUB): <b>${state.mixed ? "counted" : "not counted"}</b>.` : ""), state.mixedSeen && !state.mixed ? "warn" : "ok");
     li = stepStart("Check compliance with the green boxes"); await tick();
     const t = state.comp.green + state.comp.white + state.comp.grey;
-    stepEnd(li, `${fmt(state.comp.green)} of ${fmt(t)} counted parts (<b>${pct(state.comp.green,t)}</b>) are in a green box · ${fmt(state.comp.white)} in white boxes · ${fmt(state.comp.grey)} in grey boxes`);
+    stepEnd(li, `${fmt(state.comp.green)} of ${fmt(t)} counted parts (<b>${pct(state.comp.green,t)}</b>) are in a green box of the official SIS matrix · ${fmt(state.comp.white + state.comp.grey)} outside`);
   }
   render();
 }
@@ -463,26 +470,37 @@ async function buildWorkbook(st){
   const ws = wb.getWorksheet("SIS Matrix") || wb.worksheets[0];
   const isSlave = c => c.isMerged && c.master && c.master.address !== c.address;
   for (let r = 7; r <= 17; r++) for (const L of ["H",...COLS]){ const c = ws.getCell(L + r); if (!KEEP_TEXT.has(L + r) && !isSlave(c)) c.value = null; }
+  const solid = hex => ({type:"pattern", pattern:"solid", fgColor:{argb:"FF" + hex}});
+  const setS = (c, k, v) => { c.style = Object.assign({}, c.style, {[k]: v}); };   // template cells share style objects
   for (const m of MATRIX){
+    for (const rr of (m.sc === "AC" || m.sc === "C") ? [m.r, m.r + 1] : [m.r]){
+      for (const L of ["J","K","L","M","N","O","P","Q","R","S"]){
+        const c = ws.getCell(L + rr); if (isSlave(c)) continue;
+        setS(c, "fill", OFFICIAL[m.sc][L] ? solid(SHADE[OFFICIAL[m.sc][L]]) : GREY.has(L) ? solid(GREY_FILL) : {type:"pattern", pattern:"none"});
+      }
+    }
+    const vr = (m.sc === "AC" || m.sc === "C") ? m.r + 1 : m.r;
+    setS(ws.getCell("I" + vr), "fill", solid(SHADE[1])); setS(ws.getCell("H" + vr), "fill", {type:"pattern", pattern:"none"});
+    if (SCD[m.sc]){ ws.getCell("H" + m.r).value = SCD[m.sc][0].replace("&gt;",">"); ws.getCell("I" + m.r).value = SCD[m.sc][1].replace("&lt;","<"); setS(ws.getCell("I" + m.r), "fill", {type:"pattern", pattern:"none"}); }
     const put = (L, v) => { const c = ws.getCell(L + m.r); if (!isSlave(c)) c.value = v || null; };
     put("C", m.c); put("D", m.t); put("E", m.sc); put("F", m.f); put("G", m.g);
     for (const [L, Cn] of [["J", st.J], ["L", st.L], ["M", st.M]]){
       const c = ws.getCell(L + m.r), b = box(m.sc, L), v = Cn[m.sc];
       c.value = v;
-      c.font = Object.assign({}, c.font || {}, {bold:true, color:{argb: b === "green" || !v ? "FF000000" : b === "grey" ? "FFC00000" : "FF9C5700"}});
-      c.alignment = {horizontal:"center", vertical:"middle"};
+      setS(c, "font", Object.assign({}, c.font || {}, {bold:true, color:{argb: b === "green" || !v ? "FF000000" : "FFC00000"}}));
+      setS(c, "alignment", {horizontal:"center", vertical:"middle"});
     }
   }
   ws.getCell("B7").value = "A"; ws.getCell("B15").value = "B"; ws.getCell("B16").value = "C";
   if (st.week) ws.getCell("A1").value = `SIS Material Classification Matrix (X250 model) - Part list WK${st.week}`;
   const t = st.comp.green + st.comp.white + st.comp.grey;
-  ws.getCell("A19").value = `Parts counted in J/L/M: ${t}  |  in green boxes: ${st.comp.green} (${pct(st.comp.green,t)})  |  white boxes (move to green): ${st.comp.white}  |  grey boxes (not a recommended flow): ${st.comp.grey}`;
-  ws.getCell("A19").font = {bold:true};
-  ws.getCell("A20").value = "Number colour: black = in a green box, orange = white box, red = grey box. Details: sheet Compliance.";
-  ws.getCell("A20").font = {italic:true, color:{argb:"FF666666"}};
+  ws.getCell("A19").value = `Parts counted in J/L/M: ${t}  |  in green boxes: ${st.comp.green} (${pct(st.comp.green,t)})  |  outside green boxes (move if possible, else business reason): ${st.comp.white + st.comp.grey}`;
+  setS(ws.getCell("A19"), "font", {bold:true});
+  ws.getCell("A20").value = "Colours: official SIS matrix (darker green = preferred flow). Numbers: black = in a green box, red = outside the green boxes. Details: sheet Compliance.";
+  setS(ws.getCell("A20"), "font", {italic:true, color:{argb:"FF666666"}});
 
   const cs = sheet(wb, "Compliance", [["Sub-Class",10],["Flow",22],["Matrix column",14],["Parts",8],["Box colour",12],["Status",44]]);
-  const stTxt = {green:"Compliant (recommended flow)", white:"Move to green box if possible", grey:"Not a recommended flow - business reason needed"};
+  const stTxt = {green:"Compliant (recommended flow)", white:"Not compliant - move to a green box or give a business reason", grey:"Not compliant - flow with no current examples"};
   const stFill = {green:"FFC6EFCE", white:"FFFFEB9C", grey:"FFFFC7CE"};
   for (const c of st.cells){ const row = cs.addRow([c.sc, FLOW[c.col].replace(" · "," - "), c.col, c.n, c.b, stTxt[c.b]]); row.getCell(6).fill = {type:"pattern",pattern:"solid",fgColor:{argb:stFill[c.b]}}; }
 
@@ -507,7 +525,7 @@ async function buildWorkbook(st){
   const s = st.src, n = st.parts.length, sum = o => SUBS.reduce((a,k)=>a+o[k],0);
   [["Generated", new Date().toISOString().slice(0,16).replace("T"," ")], ["Input file", st.file], ["Part list week", st.week ?? ""], ["Header row", st.hi],
    ["Columns H / AJ / AK", st.hdr.join(" / ")], ["Mode", st.classic ? "classic (original plant formula)" : "v2 (word-start, tiers, data rules)"],
-   ["Dictionary", dictLabel], ["Price file", prices ? priceLabel : "none"], ["Thresholds", `large > ${st.th.large} L/part, many variations >= ${st.th.vari}`],
+   ["Dictionary", dictLabel], ["Price file", prices ? priceLabel : "none"], ["Thresholds", `large > ${st.th.large} L/part, small < 0.92 in3/part, many variations >= ${st.th.vari}`],
    ["Mixed AK values counted in JIS4", st.mixed ? "Yes" : "No"], ["Parts read", n],
    ["Classified by override (reviewed)", s.OVERRIDE], ["Classified by keyword", s.KEYWORD], ["Classified from part-list data", s.DATA], ["Defaulted to C", s.DEFAULT],
    ["Coverage (not defaulted)", ((n - s.DEFAULT)/n*100).toFixed(1) + "%"], ["Different from classic formula", st.changed], ["Flagged for review", st.flagged],
@@ -545,17 +563,17 @@ function render(){
     if (m.sc === "B") h += `<td><b>B</b></td><td><b>B</b></td>`;
     if (m.sc === "C") h += `<td><b>C</b></td><td><b>C</b></td>`;
     h += `<td>${m.t}</td><td><b>${m.sc}</b></td><td>${m.f}</td><td class="ex">${m.g}</td>`;
-    const scd = m.sc === "AC" ? ["&gt; 3 days","&lt; 3 days"] : m.sc === "C" ? ["&gt; 7 days","&lt; 7 days"] : ["",""];
-    h += `<td style="font-size:11px">${scd[0]}</td><td class="${FILL[m.sc].I||""}" style="font-size:11px">${scd[1]}</td>`;
+    const scd = SCD[m.sc] || ["&gt; 2 h","&lt; 2 h"];
+    h += `<td style="font-size:11px">${scd[0]}</td><td style="font-size:11px;background:#${SHADE[1]};color:#fff">${scd[1]}</td>`;
     for (const L of COLS.slice(1)){
-      const cls = [FILL[m.sc][L] || (GREY.has(L) ? "gr" : "")]; let v = "", attr = "";
+      const cls = []; let v = "", attr = "";
       if (L === "J" || L === "L" || L === "M"){
         v = st[L][m.sc]; const b = box(m.sc, L);
-        cls.push("n", "click"); if (v && b !== "green") cls.push("st-" + b);
+        cls.push("n", "click"); if (v && b !== "green") cls.push("st-off");
         if (sel && sel.sc === m.sc && sel.col === L) cls.push("sel");
         attr = `data-sc="${m.sc}" data-col="${L}" title="${FLOW[L]} · ${b} box · click to see the parts"`;
       }
-      h += `<td class="${cls.join(" ")}" ${attr}>${v}</td>`;
+      h += `<td class="${cls.join(" ")}" style="background:${bg(m.sc, L)}" ${attr}>${v}</td>`;
     }
     h += "</tr>";
   });
@@ -568,11 +586,12 @@ function render(){
 
   // compliance
   const seg = (v, col) => v ? `<span style="width:${100*v/t}%;background:${col}"></span>` : "";
-  $("compBar").innerHTML = seg(st.comp.green,"#00b050") + seg(st.comp.white,"#f0b429") + seg(st.comp.grey,"#d64545");
-  $("compLegend").innerHTML = `<span><i style="background:#00b050"></i>Green box ${fmt(st.comp.green)} (${pct(st.comp.green,t)})</span><span><i style="background:#f0b429"></i>White box ${fmt(st.comp.white)}</span><span><i style="background:#d64545"></i>Grey box ${fmt(st.comp.grey)}</span>`;
+  const offN = st.comp.white + st.comp.grey;
+  $("compBar").innerHTML = seg(st.comp.green,"#00b050") + seg(offN,"#d64545");
+  $("compLegend").innerHTML = `<span><i style="background:#00b050"></i>Compliant ${fmt(st.comp.green)} (${pct(st.comp.green,t)})</span><span><i style="background:#d64545"></i>Not compliant ${fmt(offN)} (${pct(offN,t)})</span>`;
   const off = st.cells.filter(c => c.b !== "green").sort((a,b) => b.n - a.n).slice(0, 6);
   $("compTable").innerHTML = `<tr><th>Biggest groups outside green boxes</th><th>Box</th><th class="r">Parts</th></tr>` +
-    off.map(c => `<tr><td>${c.sc} in ${FLOW[c.col]}</td><td>${c.b === "grey" ? "<span style='color:#c00000'>grey</span>" : "<span style='color:#9c5700'>white</span>"}</td><td class="r">${fmt(c.n)}</td></tr>`).join("");
+    off.map(c => `<tr><td>${c.sc} in ${FLOW[c.col]}</td><td><span style='color:#c00000'>${c.b}</span></td><td class="r">${fmt(c.n)}</td></tr>`).join("");
 
   // quality
   const S = st.src, segc = {KEYWORD:"#33415e", DATA:"#3b7dd8", OVERRIDE:"#0a7c5a", DEFAULT:"#d64545"};

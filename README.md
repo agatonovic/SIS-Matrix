@@ -13,13 +13,11 @@ Repository **Settings** → **Pages** → Source: **Deploy from a branch** → `
 
 ## What the colours mean
 
-The green boxes are the SIS rule: the recommended flow for each sub-class. They are the same every week. The tool colours the **numbers**:
+The matrix uses the **official SIS matrix** from the presentation *SIS Logistics – Material Classification* (slide 21). The Excel template only provides the layout.
 
-| Number colour | Meaning |
-|---|---|
-| black | parts in a green box – compliant |
-| orange | white box – allowed, but should move to a green box if possible |
-| red | grey box – not a recommended flow; a business reason is needed |
+- Green boxes = recommended flows for each sub-class; darker green = preferred. They are the SIS rule, so they are the same every week.
+- Grey (JIS5, IND3) = flows with no current examples.
+- Numbers: **black** = parts in a green box (compliant), **red** = parts outside the green boxes – move them if possible, otherwise a business reason is needed (as in the presentation's example, slide 23).
 
 ## How a part gets its sub-class (v2)
 
@@ -27,7 +25,7 @@ First rule that applies:
 
 1. **Override** – an engineer reviewed the part (review column in the tool, or an imported reviews file).
 2. **Keyword** – dictionary keywords found in column H `Designation [EN]`. A keyword matches only at the start of a word (`BOX` does not match `GEARBOX`); keywords of 3 letters or fewer must be a whole word (`VIS` does not match `VISUAL`). If several match, the lowest **tier** wins (1 hardware › 2 component › 3 system), then the longest keyword. So `FRT BUMPER LH SUPPORT` is a support (B), not a bumper (AA.1).
-3. **Data** – no keyword: SIS criteria from the part list. Small-part flag (DW) or `Fastners` (M) → C. Volume per part = container L×W×H ÷ parts per container (BE·BF·BG ÷ BD); above 60 L = large. Function Code Qty (DT) ≥ 10 = many variations. Expensive only with a price file (top 50 % of BOM value).
+3. **Data** – no keyword: official SIS criteria from the part list. Volume per part = container L×W×H ÷ parts per container (BE·BF·BG ÷ BD): above 60 L = large, below 0.92 in³ = small (→ C; no volume known: small-part flag DW or `Fastners` M). Function Code Qty (DT) of 3 or more = many variations. Expensive only with a price file (top 50 % of BOM value of the most common model).
 4. **Default** – nothing known → C.
 
 **Classic** mode reproduces the original plant formula (first keyword contained anywhere, else C) for comparison.
